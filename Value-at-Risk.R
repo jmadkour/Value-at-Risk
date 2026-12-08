@@ -1,12 +1,9 @@
-# ------------------------------------------------------------------------------
-# Value-at-Risk.R : Estimation + Backtesting
-# ------------------------------------------------------------------------------
 
+message("\n5️⃣ Value at Risk ", nrow(log_returns), " résidus")
 
 # Chargement des données
-garch_path <- file.path(tempdir(), "garch_results.RDS")
-if (!file.exists(garch_path)) stop("📦 garch_results.RDS manquant.")
-garch_obj <- readRDS(garch_path)
+if (!file.exists("garch.RDS")) stop("📦 garch.RDS manquant.")
+garch_obj <- readRDS("garch.RDS")
 log_returns <- garch_obj$log_returns
 dates_all <- index(log_returns)
 r <- as.numeric(log_returns$r)
@@ -191,8 +188,8 @@ loss_summary <- df_comp |>
 
 print(loss_summary)
 
-# 6. Sauvegarde finale
-final_save <- file.path(getwd(), paste0("VaR_Results_", gsub("[^A-Za-z0-9]", "_", ticker), ".RDS"))
+message("\n💾 Résultats sauvegardés dans ", "VaR.RDS")
+
 saveRDS(list(
   data = df_comp,
   backtest = back_df,
@@ -204,6 +201,6 @@ saveRDS(list(
     date_run = Sys.time(),
     ticker = garch_obj$model_info$ticker
   )
-), file = final_save)
+), file = "VaR.RDS")
 
-cat("✅ Résultats sauvegardés dans :", final_save, "\n")
+

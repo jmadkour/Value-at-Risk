@@ -1,12 +1,10 @@
-# ------------------------------------------------------------------------------
-# GARCH.R : Modélisation de la volatilité conditionnelle
-# ------------------------------------------------------------------------------
+
+message("\n4️⃣ MODELISATION GARCH sur ", nrow(log_returns), " résidus")
 
 
 # Chargement des résultats ARMA
-arma_path <- file.path(tempdir(), "arma_results.RDS")
-if (!file.exists(arma_path)) stop("⚠ arma_results.RDS manquant. Exécutez ARMA.R d'abord.")
-arma_obj <- readRDS(arma_path)
+if (!file.exists("arma.RDS")) stop("⚠ arma.RDS manquant. Exécutez ARMA.R d'abord.")
+arma_obj <- readRDS("arma.RDS")
 
 log_returns <- arma_obj$log_returns
 p <- arma_obj$p;
@@ -21,7 +19,7 @@ grid <- expand.grid(
   stringsAsFactors = FALSE
 )
 
-message("🎯 Estimation de ", nrow(grid), " modèles GARCH...")
+message("\n🎯 Estimation de ", nrow(grid), " modèles GARCH...")
 
 # 2. Fonction robuste d'ajustement
 fit_garch <- function(vm, dist, data, p, q, fixed_mean_coefs = NULL) {
@@ -84,7 +82,7 @@ print(comp_df)
 
 best_key <- comp_df$Modèle[1]
 best_fit <- results[[best_key]]$fit
-cat("\n🏆 Meilleur modèle (BIC) :", best_key, "\n")
+message("\n🏆 Meilleur modèle (BIC) :", best_key, "\n")
 
 print(best_fit)
 
@@ -100,21 +98,20 @@ plot(sigma(best_fit), type = "l", col = "red",
 abline(h = mean(sigma(best_fit)), lty = 2, col = "gray")
 par(mfrow = c(1, 1))
 
-# Test ARCH sur résidus standardisés
+message("\n Test ARCH (H0: Homoscédasticité)")
+
 std_res <- residuals(best_fit, standardize = TRUE)
-message("\nTest ARCH sur résidus standardisés:\n")
-for (lags in 1:10 ){
-  cat("ARCH(",lags,") (H0: homoscédasticité) : p-value = ", round(ArchTest(std_res, lags = lags)$p.value, 4), "\n")
+for (lags in 1:5 ){
+  cat("ARCH(",lags,") : p-value = ", round(ArchTest(std_res, lags = lags)$p.value, 4), "\n")
 }
 
+message("\n💾 Modèle GARCH sauvegardé dans ", "garch.RDS")
 
-# 6. Sauvegarde
-output_path <- file.path(tempdir(), "garch_results.RDS")
 saveRDS(list(
   best_fit = best_fit,
   best_key = best_key,
   comparison = comp_df,
   log_returns = log_returns
-), file = output_path)
+), file = "garch.RDS")
 
-cat("💾 Modèle GARCH sauvegardé dans ", basename(output_path), "\n")
+

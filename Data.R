@@ -1,17 +1,21 @@
-# ------------------------------------------------------------------------------
-#Data.R : Téléchargement + 
-# ------------------------------------------------------------------------------
 
+message("\n2️⃣ TELECHARGEMENT ET ANALYSE EXPLORATOIRE DES DONNEES")
 
-# 2. Paramètres
-ticker <- "NVDA" #   "TSLA", "AAPL", "GOOGL"
+ticker <- "GOOGL" #   "TSLA", "AAPL", "GOOGL"
+
 start_date <- "2015-01-01"
+
 end_date <- "2026-11-30" #Sys.Date()
 
-message("📥 Téléchargement des données Yahoo Finance pour ", ticker, "...")
+message("\n Téléchargement des données ", ticker, " sur Yahoo Finance.")
 
 data <- tryCatch(
-  getSymbols(ticker, src = "yahoo", from = start_date, to = end_date, auto.assign = FALSE),
+  getSymbols(ticker, 
+             src = "yahoo", 
+             from = start_date, 
+             to = end_date, 
+             auto.assign = FALSE),
+  
   error = function(e) {
     stop("❌ Échec du téléchargement : ", e$message, call. = FALSE)
   }
@@ -20,14 +24,27 @@ data <- tryCatch(
 print(data)
 
 prices <- na.omit(Ad(data))
+
 log_returns <- na.omit(diff(log(prices)))
+
 colnames(log_returns) <- "r"
 
-message("✅ Données récupérées : ", nrow(log_returns), " rendements quotidiens.")
+cat("\n✅ Données récupérées : ", nrow(log_returns), " rentabilités quotidiennes\n" )
 
-# 3. Tests de stationnarité (sur les prix ET les rendements)
+dev.off()
+
+par(mfrow = c(2, 1))
+
+plot(prices, type = "l", col = "darkblue", main = "Prix", ylab = "P_t")  
+
+plot(log_returns, type = "l", col = "darkblue", main = "Rentabilités", ylab = "r_t")  
+
+par(mfrow = c(1, 1))
+
+message("\n📉 TESTS DE STATUIONNARITE")
+
 stationarity_tests <- function(x, name = "Série") {
-  message("\n🔍 Tests de stationnarité pour ", name, ":")
+  message("\n🔍 Tests de stationnarité des ", name, ":")
   cat("ADF  (H0: non-stationnarité): p-value =", round(adf.test(x)$p.value, 4), "\n")
   cat("KPSS (H0: stationnarité): p-value =", round(kpss.test(x)$p.value, 4), "\n")
   cat("PP   (H0: non-stationnarité): p-value =", round(pp.test(x)$p.value, 4), "\n")
@@ -35,38 +52,60 @@ stationarity_tests <- function(x, name = "Série") {
 
 stationarity_tests(prices, "prix")
 
-stationarity_tests(log_returns, "log-rendements")
+stationarity_tests(log_returns, "log-rentabilités")
 
-# 4. DEA
+# ANALYSE EXPLORATOIRE DES DONNEES
+
 d <- density(log_returns)
-p1 <- hist(log_returns, prob = TRUE, main = "Distribution des log-rendements",
-           xlab = "Rendement", col = "lightblue", border = "white",
+
+p1 <- hist(log_returns, 
+           prob = TRUE, 
+           main = "Distribution des log-rentabilités",
+           xlab = "Rentabilités", 
+           col = "lightblue", 
+           border = "white",
            ylim = c(0, max(d$y) * 1.1))
 
-lines(density(log_returns), col = "red", lwd = 2)
+lines(density(log_returns), 
+      col = "red", 
+      lwd = 2)
 
-boxplot(log_returns, main = "Boxplot des log-rendements",
-        ylab = "Rendement", col = "skyblue", horizontal = TRUE)
+boxplot(log_returns, 
+        main = "Boxplot des log-rentabilités",
+        ylab = "Rentabilités", 
+        col = "skyblue", 
+        horizontal = TRUE)
 
-acf(log_returns, lag.max = 5, main = "ACF des log-rendements")
+acf(log_returns, 
+    lag.max = 5, 
+    main = "ACF des log-rentabilités")
 
+message("\n📊 Statistiques descriptives :")
 
 desc_stats <- psych::describe(log_returns)
+
 print(desc_stats)
 
-# Test d'asymétrie d'Agostino (H0: skewness = 0):
+message("\n📊 Test d'asymétrie d'Agostino (H0: skewness = 0)")
+
 skew_test <- agostino.test(log_returns)
+
 print(skew_test)
 
-# Test d'aplatissement d'Anscombe-Glynn (H0: kurtosis = 3):
+message("\n📊 Test d'aplatissement d'Anscombe-Glynn (H0: kurtosis = 3)")
+
 kurt_test <- anscombe.test(log_returns)
+
 print(kurt_test)
 
-# Normalité
-jb_test <- jarque.bera.test(log_returns)
-cat("Test Jarque-Bera (H0: normalité): p-value =", round(jb_test$p.value, 4), "\n")
+message("\n📊 Test de normalité de Jarque-Bera (H0: Normalité)")
 
-# 5. Sauvegarde pour les étapes suivantes
+jb_test <- jarque.bera.test(log_returns)
+
+print(jb_test)
+
+message("\n💾 Données sauvegardées dans ", "data.RDS")
+
 saveRDS(list(
   log_returns = log_returns,
   ticker = ticker,
@@ -74,6 +113,6 @@ saveRDS(list(
   end_date = end_date,
   desc_stats = desc_stats,
   jb_pvalue = jb_test$p.value
-), file = "data_preprocessed.RDS")
+), file = "data.RDS")
 
-message("💾 Données sauvegardées dans ", "data_preprocessed.RDS")
+
