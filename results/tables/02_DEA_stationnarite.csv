@@ -1,7 +1,0 @@
-"Serie","Test","H0","Statistique","p_value","Conclusion"
-"prix","ADF","racine unité",-1.42597852472511,0.821364136277771,"Non stationnaire"
-"prix","PP","racine unité",-8.38825640629214,0.641898466539462,"Non stationnaire"
-"prix","KPSS","stationnarité",27.9084107142479,0.01,"Non stationnaire"
-"log-rendements","ADF","racine unité",-13.9406958992899,0.01,"Stationnaire"
-"log-rendements","PP","racine unité",-3078.17144310796,0.01,"Stationnaire"
-"log-rendements","KPSS","stationnarité",0.0522069459250296,0.1,"Stationnaire"

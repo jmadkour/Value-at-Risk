@@ -3,3 +3,7 @@
 .RData
 *.RDS
 *.rds
+
+# Sorties du pipeline
+outputs/
+results/
