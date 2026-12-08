@@ -68,7 +68,7 @@ resid <- residuals(fit)
 
 message("\n Tests sur les résidus")
 
-message("\n🔍Test de Ljung-Box (H0: Independance)")
+message("\n🔍Test de Ljung-Box (H0: Indépendance)")
 
 for (lags in 1:5) {
   lbtest = Box.test(resid, lag = lags, type = "Ljung-Box")

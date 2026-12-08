@@ -35,13 +35,19 @@ dev.off()
 
 par(mfrow = c(2, 1))
 
+message("\n📈 Evolution des séries temporelles")
+
+writeLines("\nVoir le graphique des prix dans Plots")
+
 plot(prices, type = "l", col = "darkblue", main = "Prix", ylab = "P_t")  
+
+writeLines("\nVoir le graphique des rentabilités dans Plots")
 
 plot(log_returns, type = "l", col = "darkblue", main = "Rentabilités", ylab = "r_t")  
 
 par(mfrow = c(1, 1))
 
-message("\n📉 TESTS DE STATUIONNARITE")
+message("\n📉 TESTS DE STATIONNARITE")
 
 stationarity_tests <- function(x, name = "Série") {
   message("\n🔍 Tests de stationnarité des ", name, ":")
