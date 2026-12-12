@@ -7,6 +7,7 @@ end <- "2026-11-30"
 alpha <- 0.05
 window <- 500
 
+
 message("\n\U0001F6E0\uFE0F️ Paramètres")
 message("   \u251C\u2500 Action            : ", actif)
 message("   \u251C\u2500 Date de début     : ", start)

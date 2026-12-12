@@ -61,26 +61,46 @@ close(pb)
 
 if (length(results) == 0) stop("\u274C Aucun modèle n'a convergé.")
 
-message("\n\U0001F4CA Classement des modèles selon les critères d'information")
+message("\n\U0001F4CA Critères d'information (classés par BIC)\n")
 
 comp_df <- do.call(rbind, lapply(names(results), function(k) {
   data.frame(
     Modèle = k,
-    AIC = results[[k]]$AIC,
-    BIC = results[[k]]$BIC,
+    AIC    = round(results[[k]]$AIC, 6),
+    BIC    = round(results[[k]]$BIC, 6),
     stringsAsFactors = FALSE
   )
 }))
 
+comp_df <- tidyr::separate(comp_df, Modèle, 
+                           into = c("Modele", "Distribution"), 
+                           sep = "_")
 comp_df <- comp_df[order(comp_df$BIC), ]
 
-print(comp_df)
+rownames(comp_df) <- NULL
 
-best_key <- comp_df$Modèle[1]
+print(comp_df, row.names = FALSE)
 
-best_fit <- results[[best_key]]$fit
+if (best_vm == "sGARCH") {
+  interp_vm <- "Volatilité symétrique (pas d'effet de levier)."
+} else if (best_vm == "gjrGARCH") {
+  interp_vm <- "Volatilité asymétrique (capture l'effet de levier via GJR)."
+} else {
+  interp_vm <- "Volatilité asymétrique (capture l'effet de levier via exponentielle)."
+}
 
-message("\n\U0001F3C6 Modèle retenu par le BIC : ", best_key)
+if (best_dist == "norm") {
+  interp_dist <- "Queues de distribution fines (loi Normale)."
+} else if (best_dist == "std") {
+  interp_dist <- "Queues de distribution épaisses (loi de Student)."
+} else {
+  interp_dist <- "Queues épaisses et asymétriques (loi Skewed Student)."
+}
+
+message("\n\U0001F3C6 Modèle retenu par le BIC : ", best_vm, " + ", best_dist)
+message("\n\U0001F4A1 Interprétation : ")
+message("     ", interp_vm)
+message("     ", interp_dist)
 
 cat("\n\u2705 ESTIMATION\n")
 
@@ -114,7 +134,7 @@ p1 <- ggplot(df_plot, aes(x = date, y = r)) +
 p2 <- ggplot(df_plot, aes(x = date, y = sigma)) +
   geom_line(color = "red") +
   geom_hline(yintercept = mean(df_plot$sigma), linetype = "dashed", color = "gray") +
-  labs(title = paste("Volatilité conditionnelle (", best_key, ")"),
+  labs(title = paste("Volatilité conditionnelle (", best_vm,"-" ,best_dist , ")"),
        y = expression(sigma[t]), x = "") +
   theme_minimal()
 

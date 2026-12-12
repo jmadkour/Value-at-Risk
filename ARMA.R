@@ -55,11 +55,11 @@ p_pacf <- ggplot(df_pacf, aes(x = lag, y = acf)) +
   theme_minimal()
 print(p_pacf)
 
-message("\n\U0001F39A\uFE0F️ Fonction d'autocorrelation étendue\n")
+message("\n\U0001F4CA️ Fonction d'autocorrelation étendue\n")
 
 eacf(log_returns, ar.max = 5, ma.max = 5)
 
-message("\n\U0001F50D Sélection automatique (Critères d'information)\n")
+message("\n\U0001F4CA Critères d'information\n")
 
 auto_models <- list(
   AIC  = auto.arima(log_returns, ic = "aic",  max.p = 5, max.q = 5, stepwise = FALSE),
@@ -97,12 +97,12 @@ cat("\n\u27A1\uFE0F Test de Box-Pierce (H0: Indépendance)\n")
 
 for (lags in 1:5) {
   bptest = Box.test(resid, lag = lags, type = "Box-Pierce")
-  cat("     Box-Pierce(",lags,"): p-value = " ,
+  cat("     Box-Pierce(",lags,") : p-value = " ,
       round(bptest$p.value, 4), "\n")}
 
 cat("\n\u27A1\uFE0F Test ARCH (H0: Homoscédasticité)\n")
 for (lags in 1:5){
-  cat("     ARMA.rARCH(",lags,") : p-value = ",
+  cat("     ARCH(",lags,") : p-value = ",
       round(ArchTest(resid, lags = lags)$p.value, 4), "\n")}
 
 message("\n\U0001F4BE Résultats ARMA sauvegardés dans ", "arma.RDS" , "\n")

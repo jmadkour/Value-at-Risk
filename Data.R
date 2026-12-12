@@ -114,9 +114,9 @@ print(jb_test)
 message("\n\U0001F9EA TESTS DE STATIONNARITE")
 stationarity_tests <- function(x, name = "Série") {
   cat("\n\u27A1\uFE0F Tests de stationnarité des ", name,  ": ")
-  cat("\n     ADF  (H0: non-stationnarité): p-value = ", round(adf.test(x)$p.value, 4))
-  cat("\n     PP   (H0: non-stationnarité): p-value = ", round(pp.test(x)$p.value, 4))
-  cat("\n     KPSS (H0: stationnarité): p-value = ", round(kpss.test(x)$p.value, 4), '\n')
+  cat("\n     ADF  (H0: non-stationnarité) : p-value = ", round(adf.test(x)$p.value, 4))
+  cat("\n     PP   (H0: non-stationnarité) : p-value = ", round(pp.test(x)$p.value, 4))
+  cat("\n     KPSS (H0: stationnarité)     : p-value = ", round(kpss.test(x)$p.value, 4), '\n')
 }
 stationarity_tests(prices, "prix")
 stationarity_tests(log_returns, "rendements")

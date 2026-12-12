@@ -120,7 +120,7 @@ message("   ✅ Comparaison finale sur ", nrow(df_comp), " jours")
 
 message("\n📈 Visualisation des VaR")
 
-message("   → Un graphique par méthode, puis comparaison globale")
+
 
 df_long <- df_comp |>
   pivot_longer(cols = starts_with("VaR_"), names_to = "Méthode", values_to = "VaR") |>
@@ -138,7 +138,6 @@ cols <- c("GARCH-t" = "#F8766D", "Historique" = "#7CAE00",
 methodes <- c("GARCH-t", "Historique", "Normale", "RiskMetrics")
 
 for (m in methodes) {
-  message("   📊 ", m)
   df_m <- df_long[df_long$Méthode == m, ]
   p_m <- ggplot(df_m, aes(x = date)) +
     geom_line(aes(y = realized), color = "gray60", linewidth = 0.5, alpha = 0.7) +
@@ -149,8 +148,6 @@ for (m in methodes) {
     theme_minimal()
   print(p_m)
 }
-
-message("   📊 Comparaison toutes méthodes")
 
 p_all <- ggplot(df_long, aes(x = date)) +
   geom_line(aes(y = realized), color = "gray60", linewidth = 0.5, alpha = 0.7) +
