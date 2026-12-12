@@ -1,116 +1,127 @@
 
-message("\n2️⃣ TELECHARGEMENT ET ANALYSE EXPLORATOIRE DES DONNEES")
+message("\n2\uFE0F\u20E3 TELECHARGEMENT ET ANALYSE EXPLORATOIRE DES DONNEES")
 
-ticker <- "GOOGL" #   "TSLA", "AAPL", "GOOGL"
+if (!file.exists("setup.RDS")) stop("\u26A0 setup.RDS manquant. Exécutez setup.R d'abord.")
+setup_obj <- readRDS("setup.RDS")
 
-start_date <- "2015-01-01"
+ticker <- setup_obj$ticker
+start_date <- setup_obj$start_date
+end_date <- setup_obj$end_date
 
-end_date <- "2026-11-30" #Sys.Date()
-
-message("\n Téléchargement des données ", ticker, " sur Yahoo Finance.")
+cat("\n\U0001F4E5 Téléchargement des données ", ticker, " à partir de Yahoo Finance: \n")
 
 data <- tryCatch(
-  getSymbols(ticker, 
-             src = "yahoo", 
-             from = start_date, 
-             to = end_date, 
+  getSymbols(ticker,
+             src = "yahoo",
+             from = start_date,
+             to = end_date,
              auto.assign = FALSE),
-  
   error = function(e) {
-    stop("❌ Échec du téléchargement : ", e$message, call. = FALSE)
-  }
-)
+    stop("\u274C Echec du téléchargement : ", e$message, call. = FALSE)
+  })
 
-print(data)
+cat(" \n ")
+print(head(data))
 
-prices <- na.omit(Ad(data))
-
+prices <- na.omit(Ad(data)) 
 log_returns <- na.omit(diff(log(prices)))
-
 colnames(log_returns) <- "r"
 
-cat("\n✅ Données récupérées : ", nrow(log_returns), " rentabilités quotidiennes\n" )
+cat("\n\u2705 Données récupérées : ", nrow(log_returns), " rendements quotidiens\n")
 
-dev.off()
+message("\n\U0001F4C8 Evolution du cours et des rendements")
 
-par(mfrow = c(2, 1))
+df_prices <- data.frame(date = index(prices), price = as.numeric(prices))
+df_ret    <- data.frame(date = index(log_returns), r = as.numeric(log_returns))
 
-message("\n📈 Evolution des séries temporelles")
+p1 <- ggplot(df_prices, aes(x = date, y = price)) +
+  geom_line(color = "darkblue") +
+  labs(title = paste("Cours de l'action", ticker), y = expression(P[t]), x = "Date") +
+  theme_minimal()
 
-writeLines("\nVoir le graphique des prix dans Plots")
+p2 <- ggplot(df_ret, aes(x = date, y = r)) +
+  geom_line(color = "darkblue") +
+  labs(title = paste("Rendements de l'action", ticker), y = expression(r[t]), x = "Date") +
+  theme_minimal()
 
-plot(prices, type = "l", col = "darkblue", main = "Prix", ylab = "P_t")  
+cat("\n\U0001F447 Voir les graphiques dans Plots \n")
 
-writeLines("\nVoir le graphique des rentabilités dans Plots")
+print(p1 / p2)
 
-plot(log_returns, type = "l", col = "darkblue", main = "Rentabilités", ylab = "r_t")  
+message("\n\U0001F4CA Distribution empirique des rendements")
 
-par(mfrow = c(1, 1))
+cat("\n\U0001F447 Voir le graphique dans Plots \n")
 
-message("\n📉 TESTS DE STATIONNARITE")
+p3 <- ggplot(df_ret, aes(x = r)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 30,
+                 fill = "lightblue", color = "white") +
+  geom_density(color = "red", linewidth = 1) +
+  labs(title = "Distribution empirique des rendements",
+       x = "Rendements", y = "Densité") +
+  theme_minimal()
+print(p3)
 
-stationarity_tests <- function(x, name = "Série") {
-  message("\n🔍 Tests de stationnarité des ", name, ":")
-  cat("ADF  (H0: non-stationnarité): p-value =", round(adf.test(x)$p.value, 4), "\n")
-  cat("KPSS (H0: stationnarité): p-value =", round(kpss.test(x)$p.value, 4), "\n")
-  cat("PP   (H0: non-stationnarité): p-value =", round(pp.test(x)$p.value, 4), "\n")
+message("\n\U0001F4CA Boxplot des rendements")
+
+cat("\n\U0001F447 Voir le graphique dans Plots\n ")
+
+p4 <- ggplot(df_ret, aes(x = r)) +
+  geom_boxplot(fill = "skyblue") +
+  labs(title = "Boxplot des rendements", x = "Rendements") +
+  theme_minimal()
+print(p4)
+
+message("\n\U0001F4CA Fonction d'autocorrelation des rendements")
+
+cat("\n\U0001F447 Voir le graphique dans Plots\n")
+
+a <- acf(log_returns, lag.max = 5, plot = FALSE)
+df_acf <- data.frame(lag = as.numeric(a$lag), acf = as.numeric(a$acf))
+
+if (!any(df_acf$lag == 0)) {
+  df_acf <- rbind(data.frame(lag = 0, acf = 1), df_acf)
 }
+df_acf <- df_acf[order(df_acf$lag), ]
 
-stationarity_tests(prices, "prix")
+ci <- 1.96 / sqrt(NROW(log_returns))
 
-stationarity_tests(log_returns, "log-rentabilités")
+p_acf <- ggplot(df_acf, aes(x = lag, y = acf)) +
+  geom_hline(yintercept = 0, color = "black") +
+  geom_segment(aes(xend = lag, yend = 0), color = "darkblue", linewidth = 0.8) +
+  geom_hline(yintercept = c(-ci, ci), linetype = "dashed", color = "blue") +
+  annotate("text", x = 0, y = 1, label = "1", vjust = -0.6, size = 3.5) +
+  scale_x_continuous(breaks = df_acf$lag) +
+  labs(title = "ACF des rendements", x = "Lag", y = "ACF") +
+  theme_minimal()
+print(p_acf)
 
-# ANALYSE EXPLORATOIRE DES DONNEES
-
-d <- density(log_returns)
-
-p1 <- hist(log_returns, 
-           prob = TRUE, 
-           main = "Distribution des log-rentabilités",
-           xlab = "Rentabilités", 
-           col = "lightblue", 
-           border = "white",
-           ylim = c(0, max(d$y) * 1.1))
-
-lines(density(log_returns), 
-      col = "red", 
-      lwd = 2)
-
-boxplot(log_returns, 
-        main = "Boxplot des log-rentabilités",
-        ylab = "Rentabilités", 
-        col = "skyblue", 
-        horizontal = TRUE)
-
-acf(log_returns, 
-    lag.max = 5, 
-    main = "ACF des log-rentabilités")
-
-message("\n📊 Statistiques descriptives :")
-
+message("\n\U0001F4CA Statistiques descriptives des rendements")
 desc_stats <- psych::describe(log_returns)
-
 print(desc_stats)
 
-message("\n📊 Test d'asymétrie d'Agostino (H0: skewness = 0)")
-
+message("\n\U0001F9EA Test d'asymétrie d'Agostino (H0: Skewness = 0)")
 skew_test <- agostino.test(log_returns)
-
 print(skew_test)
 
-message("\n📊 Test d'aplatissement d'Anscombe-Glynn (H0: kurtosis = 3)")
-
+message("\n\U0001F9EA Test d'aplatissement d'Anscombe-Glynn (H0: Kurtosis = 3)")
 kurt_test <- anscombe.test(log_returns)
-
 print(kurt_test)
 
-message("\n📊 Test de normalité de Jarque-Bera (H0: Normalité)")
-
+message("\n\U0001F9EA Test de normalité de Jarque-Bera (H0: Normalité)")
 jb_test <- jarque.bera.test(log_returns)
-
 print(jb_test)
 
-message("\n💾 Données sauvegardées dans ", "data.RDS")
+message("\n\U0001F9EA TESTS DE STATIONNARITE")
+stationarity_tests <- function(x, name = "Série") {
+  cat("\n\u27A1\uFE0F Tests de stationnarité des ", name,  ": ")
+  cat("\n     ADF  (H0: non-stationnarité): p-value = ", round(adf.test(x)$p.value, 4))
+  cat("\n     PP   (H0: non-stationnarité): p-value = ", round(pp.test(x)$p.value, 4))
+  cat("\n     KPSS (H0: stationnarité): p-value = ", round(kpss.test(x)$p.value, 4), '\n')
+}
+stationarity_tests(prices, "prix")
+stationarity_tests(log_returns, "rendements")
+
+message("\n\U0001F4BE Données sauvegardées dans ", "data.RDS\n")
 
 saveRDS(list(
   log_returns = log_returns,
@@ -120,5 +131,3 @@ saveRDS(list(
   desc_stats = desc_stats,
   jb_pvalue = jb_test$p.value
 ), file = "data.RDS")
-
-

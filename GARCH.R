@@ -1,27 +1,21 @@
 
-message("\n4️⃣ MODELISATION GARCH sur ", nrow(log_returns), " résidus")
+message("\n4\uFE0F\u20E3 MODELISATION GARCH")
 
+if (!file.exists("arma.RDS")) stop("\u26A0 arma.RDS manquant. Exécutez ARMA.R d'abord.")
 
-# Chargement des résultats ARMA
-if (!file.exists("arma.RDS")) stop("⚠ arma.RDS manquant. Exécutez ARMA.R d'abord.")
 arma_obj <- readRDS("arma.RDS")
-
 log_returns <- arma_obj$log_returns
-p <- arma_obj$p;
+p <- arma_obj$p
 q <- arma_obj$q
 
-
-
-# 1. Grille de modèles (réduite pour gain de temps — on peut étendre après)
 grid <- expand.grid(
   vm = c("sGARCH", "gjrGARCH", "eGARCH"),
   dist = c("norm", "std", "sstd"),
   stringsAsFactors = FALSE
 )
 
-message("\n🎯 Estimation de ", nrow(grid), " modèles GARCH...")
+cat("\n\u2705 IDENTIFICATION\n")
 
-# 2. Fonction robuste d'ajustement
 fit_garch <- function(vm, dist, data, p, q, fixed_mean_coefs = NULL) {
   spec <- tryCatch({
     ugarchspec(
@@ -30,35 +24,34 @@ fit_garch <- function(vm, dist, data, p, q, fixed_mean_coefs = NULL) {
       distribution.model = dist
     )
   }, error = function(e) {
-    message("⚠ Spécification échouée (", vm, " + ", dist, ") :", conditionMessage(e))
+    message("\u26A0 Spécification échouée (", vm, " + ", dist, ") : ", conditionMessage(e))
     return(NULL)
   })
   if (is.null(spec)) return(NULL)
-
   fit <- tryCatch({
     ugarchfit(spec, data = data, solver = "hybrid", fit.control = list(scale = 1))
   }, error = function(e) {
-    message("\n❌ Ajustement échoué (", vm, " + ", dist, ")\n")
+    message("\u274C Ajustement échoué (", vm, " + ", dist, ")")
     return(NULL)
   })
-  return(fit)
-}
+  return(fit)}
 
-# 3. Boucle d'ajustement
 results <- list()
+
+cat("\n\u2699\uFE0F Comparaison de ", nrow(grid), " modèles de variance conditionnelle...\n")
+
 pb <- txtProgressBar(min = 1, max = nrow(grid), style = 3)
+
 for (i in seq_len(nrow(grid))) {
   vm <- grid$vm[i]; dist <- grid$dist[i]
   key <- paste(vm, dist, sep = "_")
-
   fit <- fit_garch(vm, dist, log_returns, p, q)
-
   if (!is.null(fit)) {
     ic <- infocriteria(fit)
     results[[key]] <- list(
       fit = fit,
-      AIC = ic["Akaike", 1],   # ou ic[1, 1]
-      BIC = ic["Bayes", 1]     # ou ic[2, 1]
+      AIC = ic["Akaike", 1],
+      BIC = ic["Bayes", 1]
     )
   }
   setTxtProgressBar(pb, i)
@@ -66,9 +59,10 @@ for (i in seq_len(nrow(grid))) {
 
 close(pb)
 
-if (length(results) == 0) stop("Aucun modèle n'a convergé.")
+if (length(results) == 0) stop("\u274C Aucun modèle n'a convergé.")
 
-# 4. Comparaison
+message("\n\U0001F4CA Classement des modèles selon les critères d'information")
+
 comp_df <- do.call(rbind, lapply(names(results), function(k) {
   data.frame(
     Modèle = k,
@@ -77,41 +71,67 @@ comp_df <- do.call(rbind, lapply(names(results), function(k) {
     stringsAsFactors = FALSE
   )
 }))
+
 comp_df <- comp_df[order(comp_df$BIC), ]
+
 print(comp_df)
 
 best_key <- comp_df$Modèle[1]
+
 best_fit <- results[[best_key]]$fit
-message("\n🏆 Meilleur modèle (BIC) :", best_key, "\n")
+
+message("\n\U0001F3C6 Modèle retenu par le BIC : ", best_key)
+
+cat("\n\u2705 ESTIMATION\n")
 
 print(best_fit)
 
-# 5. Diagnostics
-dev.off()          # Ferme la fenêtre graphique courante
-par(mar = c(5, 4, 4, 2) - 1.5)  # Marges par défaut
-par(mfrow = c(2, 1))
-r_series <- best_fit@model$modeldata$data
-plot(r_series, type = "l", col = "darkblue",
-     main = "Rendements", ylab = "r_t")
-plot(sigma(best_fit), type = "l", col = "red",
-     main = paste("Volatilité conditionnelle (", best_key, ")"), ylab = "σ_t")
-abline(h = mean(sigma(best_fit)), lty = 2, col = "gray")
-par(mfrow = c(1, 1))
 
-message("\n Test ARCH (H0: Homoscédasticité)")
+cat("\n\u2705 VALIDATION\n")
+
+message("\n\U0001F9EA Tests ARCH sur résidus standardisés (H0 : Homoscédasticité)")
 
 std_res <- residuals(best_fit, standardize = TRUE)
-for (lags in 1:5 ){
-  cat("ARCH(",lags,") : p-value = ", round(ArchTest(std_res, lags = lags)$p.value, 4), "\n")
+
+for (lags in 1:5) {
+  cat("   ARCH(", lags, ") : p-value = ",
+      round(ArchTest(std_res, lags = lags)$p.value, 4), "\n")
 }
 
-message("\n💾 Modèle GARCH sauvegardé dans ", "garch.RDS")
+message("\n\U0001F4C8 Evolution des rendements et de la volatilité conditionnelle")
+
+df_plot <- data.frame(
+  date  = index(log_returns),
+  r     = as.numeric(log_returns),
+  sigma = as.numeric(sigma(best_fit))
+)
+
+p1 <- ggplot(df_plot, aes(x = date, y = r)) +
+  geom_line(color = "darkblue") +
+  labs(title = "Rendements", y = expression(r[t]), x = "") +
+  theme_minimal()
+
+p2 <- ggplot(df_plot, aes(x = date, y = sigma)) +
+  geom_line(color = "red") +
+  geom_hline(yintercept = mean(df_plot$sigma), linetype = "dashed", color = "gray") +
+  labs(title = paste("Volatilité conditionnelle (", best_key, ")"),
+       y = expression(sigma[t]), x = "") +
+  theme_minimal()
+
+print(p1 / p2)
+
+cat("\n\U0001F447 Voir les graphiques dans Plots \n")
+
+
+message("\n\U0001F4BE Résultats GARCH sauvegardés dans ", "garch.RDS" , "\n")
 
 saveRDS(list(
   best_fit = best_fit,
   best_key = best_key,
+  best_vm = best_vm,
+  best_dist = best_dist,
+  p = p, q = q,
+  ticker = arma_obj$ticker,
   comparison = comp_df,
   log_returns = log_returns
 ), file = "garch.RDS")
-
-

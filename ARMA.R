@@ -1,37 +1,65 @@
 
-message("\n3️⃣ MODELISATION ARMA (Box-Jenkins) sur ", nrow(log_returns), " observations.")
+message("\n3\uFE0F\u20E3 MODELISATION ARMA (Box & Jenkins)\n")
 
-
-# Chargement des données pré-traitées
-if (!file.exists("data.RDS")) stop("⚠ data.RDS manquant. Exécutez Data.R d'abord.")
-
+if (!file.exists("data.RDS")) stop("\u26A0 data.RDS manquant. Exécutez data.R d'abord.")
 data_obj <- readRDS("data.RDS")
-
 log_returns <- data_obj$log_returns
 
-message("\n✅ IDENTIFICATION")
+cat("\n\u2705 IDENTIFICATION\n")
 
-par(mfrow = c(1, 2))
+message("\n\U0001F4CA Fonction d'autocorrelation\n")
 
-message("\n🔍 Fonction d'autocorrelation")
+cat("\n\U0001F447 Voir l'autocorrelogramme dans Plots.\n")
 
-writeLines("\n L'autocorrelogramme est dans Plots.")
+a <- acf(log_returns, lag.max = 5, plot = FALSE)
+df_acf <- data.frame(lag = as.numeric(a$lag), acf = as.numeric(a$acf))
 
-acf(log_returns, lag.max = 5, main = "ACF")
+if (!any(df_acf$lag == 0)) {
+  df_acf <- rbind(data.frame(lag = 0, acf = 1), df_acf)
+}
+df_acf <- df_acf[order(df_acf$lag), ]
 
-message("\n🔍 Fonction d'autocorrelation partielle")
+ci <- 1.96 / sqrt(NROW(log_returns))
 
-writeLines("\n L'autocorrelogramme partiel est dans Plots.")
+p_acf <- ggplot(df_acf, aes(x = lag, y = acf)) +
+  geom_hline(yintercept = 0, color = "black") +
+  geom_segment(aes(xend = lag, yend = 0), color = "darkblue", linewidth = 0.8) +
+  geom_hline(yintercept = c(-ci, ci), linetype = "dashed", color = "blue") +
+  annotate("text", x = 0, y = 1, label = "1", vjust = -0.6, size = 3.5) +
+  scale_x_continuous(breaks = df_acf$lag) +
+  labs(title = "ACF des rendements", x = "Lag", y = "ACF") +
+  theme_minimal()
+print(p_acf)
 
-pacf(log_returns, lag.max = 5, main = "PACF")
+message("\n\U0001F4CA Fonction d'autocorrelation partielle\n")
 
-par(mfrow = c(1, 1))
+cat("\n\U0001F447 Voir l'autocorrelogramme partiel dans Plots.\n")
 
-message("\n🔍 Fonction d'autocorrelation étendue")
+pa <- pacf(log_returns, lag.max = 5, plot = FALSE)
+df_pacf <- data.frame(lag = as.numeric(pa$lag), acf = as.numeric(pa$acf))
+
+if (!any(df_pacf$lag == 0)) {
+  df_pacf <- rbind(data.frame(lag = 0, acf = 1), df_pacf)
+}
+df_pacf <- df_pacf[order(df_pacf$lag), ]
+
+ci <- 1.96 / sqrt(NROW(log_returns))
+
+p_pacf <- ggplot(df_pacf, aes(x = lag, y = acf)) +
+  geom_hline(yintercept = 0, color = "black") +
+  geom_segment(aes(xend = lag, yend = 0), color = "darkblue", linewidth = 0.8) +
+  geom_hline(yintercept = c(-ci, ci), linetype = "dashed", color = "blue") +
+  annotate("text", x = 0, y = 1, label = "1", vjust = -0.6, size = 3.5) +
+  scale_x_continuous(breaks = df_pacf$lag) +
+  labs(title = "PACF des rendements", x = "Lag", y = "PACF") +
+  theme_minimal()
+print(p_pacf)
+
+message("\n\U0001F39A\uFE0F️ Fonction d'autocorrelation étendue\n")
 
 eacf(log_returns, ar.max = 5, ma.max = 5)
 
-message("\n🔍 Sélection automatique (Critères d'information)")
+message("\n\U0001F50D Sélection automatique (Critères d'information)\n")
 
 auto_models <- list(
   AIC  = auto.arima(log_returns, ic = "aic",  max.p = 5, max.q = 5, stepwise = FALSE),
@@ -39,66 +67,51 @@ auto_models <- list(
   BIC  = auto.arima(log_returns, ic = "bic",  max.p = 5, max.q = 5, stepwise = FALSE)
 )
 
-# Comparaison des ordres
 orders <- sapply(auto_models, function(m) paste(m$arma[1], m$arma[2], sep = ","))
-
-
-
 print(data.frame(Critère = names(orders), ARMA = orders), row.names = FALSE)
-
 best_auto <- auto_models[["BIC"]]
-
 p <- best_auto$arma[1]
-
 q <- best_auto$arma[2]
 
-cat("\n Modèle retenu par le BIC : ARMA(", p, ",", q, ")\n")
+message("\n\U0001F3C6 Modèle retenu par le BIC : ARMA(", p, ",", q, ")\n")
 
-message("\n ✅ ESTIMATION")
+cat("\n\u2705 ESTIMATION\n")
 
-fit <- arma(log_returns, order = c(p, 0, q))#, include.mean = TRUE)
-
+fit <- arma(log_returns, order = c(p, 0, q))
 print(summary(fit))
 
-message("\n✅  VALIDATION")
-
-#checkresiduals(fit) 
+cat("\n\u2705 VALIDATION\n")
 
 resid <- residuals(fit)
 
-message("\n Tests sur les résidus")
+message("\n\U0001F9EA Tests sur les résidus")
 
-message("\n🔍Test de Ljung-Box (H0: Indépendance)")
+cat("\n\u27A1\uFE0F Test de Ljung-Box (H0: Indépendance)\n")
 
 for (lags in 1:5) {
   lbtest = Box.test(resid, lag = lags, type = "Ljung-Box")
-  cat("Ljung-Box(",lags,") : p-value = " , 
-      round(lbtest$p.value, 4), "\n")
-}
+  cat("     Ljung-Box(",lags,") : p-value = " ,
+      round(lbtest$p.value, 4), "\n")}
 
-message("\n Test de Box-Pierce (H0: Indépendance)")
+cat("\n\u27A1\uFE0F Test de Box-Pierce (H0: Indépendance)\n")
 
 for (lags in 1:5) {
   bptest = Box.test(resid, lag = lags, type = "Box-Pierce")
-  cat("Box-Pierce(",lags,"): p-value = " , 
-      round(bptest$p.value, 4), "\n")
-}
+  cat("     Box-Pierce(",lags,"): p-value = " ,
+      round(bptest$p.value, 4), "\n")}
 
-message("\n Test ARCH (H0: Homoscédasticité)")
+cat("\n\u27A1\uFE0F Test ARCH (H0: Homoscédasticité)\n")
 for (lags in 1:5){
-  cat("ARCH(",lags,") : p-value = ", 
-      round(ArchTest(resid, lags = lags)$p.value, 4), "\n")
-}
+  cat("     ARMA.rARCH(",lags,") : p-value = ",
+      round(ArchTest(resid, lags = lags)$p.value, 4), "\n")}
 
-message("\n💾 Résultats ARMA sauvegardés dans ", "arma.RDS" , "\n")
+message("\n\U0001F4BE Résultats ARMA sauvegardés dans ", "arma.RDS" , "\n")
 
 saveRDS(list(
   fit = fit,
   p = p, q = q,
   residuals = resid,
   log_returns = log_returns,
-  aic_model = best_auto
+  aic_model = best_auto,
+  ticker = data_obj$ticker
 ), file = "arma.RDS")
-
-
-
