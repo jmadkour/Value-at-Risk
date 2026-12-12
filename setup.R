@@ -1,18 +1,18 @@
 
 message("\n1\uFE0F\u20E3 CONFIGURATION DU PIPELINE")
 
-actif <- "NVDA"
+actif <- "AAPL"
 start <- "2015-01-01"
 end <- "2026-11-30"
-alpha <- 0.1
-window <- 250
+alpha <- 0.05
+window <- 500
 
 message("\n\U0001F6E0\uFE0F️ Paramètres")
 message("   \u251C\u2500 Action            : ", actif)
 message("   \u251C\u2500 Date de début     : ", start)
 message("   \u251C\u2500 Date de fin       : ", end)
 message("   \u251C\u2500 Value at Risk     : VaR(", alpha*100, "%)")
-message("   \u2514\u2500 Fenêtre glissante : ", window)
+message("   \u2514\u2500 Fenêtre glissante : ", window, " jours")
 
 cat("\n\U0001F5C3\uFE0F️ Chargement des packages \n")
 
