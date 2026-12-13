@@ -33,7 +33,11 @@ prices <- na.omit(Ad(data))
 log_returns <- na.omit(diff(log(prices)))
 colnames(log_returns) <- "r"
 
-cat("\n\u2705 Données récupérées : ", nrow(log_returns), " rendements quotidiens\n")
+cat("\n\u2705 Données récupérées : ", nrow(log_returns), " rendements quotidiens, du ",
+    format(start(log_returns)), " au ", format(end(log_returns)), "\n")
+if (as.Date(start(prices)) > as.Date(start_date) + 30)
+  message("\u26A0 Les données commencent le ", format(start(prices)),
+          ", bien après la date demandée (", start_date, ") : cotation plus récente.")
 
 message("\n\U0001F4C8 Evolution du cours et des rendements")
 
@@ -81,7 +85,7 @@ message("\n\U0001F4CA Fonction d'autocorrelation des rendements")
 
 cat("\n\U0001F447 Voir le graphique dans Plots\n")
 
-a <- acf(log_returns, lag.max = 5, plot = FALSE)
+a <- acf(log_returns, lag.max = 20, plot = FALSE)
 df_acf <- data.frame(lag = as.numeric(a$lag), acf = as.numeric(a$acf))
 
 if (!any(df_acf$lag == 0)) {
@@ -105,6 +109,14 @@ message("\n\U0001F4CA Statistiques descriptives des rendements\n")
 
 desc_stats <- psych::describe(log_returns)
 
+## Tests utilisés pour interpréter le tableau (H0 : moyenne nulle, asymétrie nulle,
+## kurtosis égale à 3, normalité)
+r_num     <- as.numeric(log_returns)
+mean_test <- t.test(r_num)
+skew_test <- agostino.test(r_num)
+kurt_test <- anscombe.test(r_num)
+jb_test   <- jarque.bera.test(r_num)
+
 tableau_stats <- as.data.frame(desc_stats) %>%
   transmute(
     Moyenne       = mean,
@@ -118,48 +130,52 @@ tableau_stats <- as.data.frame(desc_stats) %>%
     values_to = "Valeur"
   ) %>%
   mutate(
-    Interpretation = case_when(
-      Statistique == "Moyenne" & Valeur > 0 ~ "Rendement moyen positif (tendance haussière)",
-      Statistique == "Moyenne" & Valeur < 0 ~ "Rendement moyen négatif (tendance baissière)",
-      Statistique == "Moyenne" & abs(Valeur) < 0.01 ~ "Rendement moyen nul",
-      
-      Statistique == "Ecart-type" ~ sprintf("Volatilité de %.2f%% par période (dispersion autour de la moyenne)", Valeur * 100),
-      
-      Statistique == "Asymetrie" & abs(Valeur) < 0.01 ~ "Distribution symétrique",
-      Statistique == "Asymetrie" & Valeur < 0 ~ "Asymétrie à gauche (pertes extrêmes plus fréquentes)",
-      Statistique == "Asymetrie" & Valeur > 0 ~ "Asymétrie à droite (gains extrêmes plus fréquents)",
-      
-      Statistique == "Aplatissement" & abs(Valeur-3) < 0.01 ~ "Mésokurtique (= 3 : queues conformes à une loi normale)",
-      Statistique == "Aplatissement" & Valeur > 3 ~ "Leptokurtique (> 3 : queues épaisses, chocs extrêmes fréquents)",
-      Statistique == "Aplatissement" & Valeur < 3 ~ "Platykurtique (< 3 : queues fines, chocs extrêmes rares)"
+    p_value = case_when(
+      Statistique == "Moyenne"       ~ mean_test$p.value,
+      Statistique == "Asymetrie"     ~ skew_test$p.value,
+      Statistique == "Aplatissement" ~ kurt_test$p.value,
+      TRUE ~ NA_real_
     ),
-    Valeur = round(Valeur, 4)
+    Interpretation = case_when(
+      Statistique == "Moyenne" & p_value >= 0.05 ~ "Rendement moyen non significativement différent de 0",
+      Statistique == "Moyenne" & Valeur > 0      ~ "Rendement moyen significativement positif",
+      Statistique == "Moyenne" & Valeur < 0      ~ "Rendement moyen significativement négatif",
+
+      Statistique == "Ecart-type" ~ sprintf("Volatilité de %.2f%% par jour, %.1f%% par an", Valeur * 100, Valeur * 100 * sqrt(252)),
+
+      Statistique == "Asymetrie" & p_value >= 0.05 ~ "Asymétrie non significative (distribution symétrique)",
+      Statistique == "Asymetrie" & Valeur < 0      ~ "Asymétrie à gauche (pertes extrêmes plus fréquentes)",
+      Statistique == "Asymetrie" & Valeur > 0      ~ "Asymétrie à droite (gains extrêmes plus fréquents)",
+
+      Statistique == "Aplatissement" & p_value >= 0.05 ~ "Kurtosis non significativement différente de 3 (mésokurtique)",
+      Statistique == "Aplatissement" & Valeur > 3      ~ "Leptokurtique (> 3 : queues épaisses, chocs extrêmes fréquents)",
+      Statistique == "Aplatissement" & Valeur < 3      ~ "Platykurtique (< 3 : queues fines, chocs extrêmes rares)"
+    ),
+    Valeur  = round(Valeur, 4),
+    p_value = round(p_value, 4)
   )
 
-# Affichage console ou mise en forme Markdown/HTML
-print(tableau_stats)
-# knitr::kable(tableau_stats)
+print(tableau_stats, width = Inf)
 
 message("\n\U0001F9EA Test d'asymétrie d'Agostino (H0: Skewness = 0)")
-skew_test <- agostino.test(log_returns)
 print(skew_test)
 
 message("\U0001F9EA Test d'aplatissement d'Anscombe-Glynn (H0: Kurtosis = 3)")
-kurt_test <- anscombe.test(log_returns)
 print(kurt_test)
 
 message("\U0001F9EA Test de normalité de Jarque-Bera (H0: Normalité)")
-jb_test <- jarque.bera.test(log_returns)
 print(jb_test)
 
 message("\U0001F9EA TESTS DE STATIONNARITE")
 stationarity_tests <- function(x, name = "Série") {
   cat("\n\u27A1\uFE0F Tests de stationnarité des ", name,  ": ")
-  cat("\n     ADF  (H0: non-stationnarité) : p-value = ", round(adf.test(x)$p.value, 4))
-  cat("\n     PP   (H0: non-stationnarité) : p-value = ", round(pp.test(x)$p.value, 4))
-  cat("\n     KPSS (H0: stationnarité)     : p-value = ", round(kpss.test(x)$p.value, 4), '\n')
+  x <- as.numeric(x)
+  ## suppressWarnings : tseries signale seulement que la p-value est bornée par sa table
+  cat("\n     ADF  (H0: non-stationnarité) : p-value = ", round(suppressWarnings(adf.test(x)$p.value), 4))
+  cat("\n     PP   (H0: non-stationnarité) : p-value = ", round(suppressWarnings(pp.test(x)$p.value), 4))
+  cat("\n     KPSS (H0: stationnarité)     : p-value = ", round(suppressWarnings(kpss.test(x)$p.value), 4), '\n')
 }
-stationarity_tests(prices, "prix")
+stationarity_tests(log(prices), "log-prix")
 stationarity_tests(log_returns, "rendements")
 
 message("\n\U0001F4BE Données sauvegardées dans ", "data.RDS\n")

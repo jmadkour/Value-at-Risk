@@ -19,43 +19,61 @@ if (is.null(best_dist)) best_dist <- garch_obj$best_fit@model$modeldesc$distribu
 
 p_mean <- garch_obj$p; if (is.null(p_mean)) p_mean <- 0
 q_mean <- garch_obj$q; if (is.null(q_mean)) q_mean <- 0
+include_mean <- garch_obj$include_mean; if (is.null(include_mean)) include_mean <- TRUE
+
+ticker     <- setup_obj$ticker
+start_date <- setup_obj$start_date
+end_date   <- setup_obj$end_date
 
 ticker_lab <- garch_obj$ticker
 if (is.null(ticker_lab)) ticker_lab <- "Actif"
 
 dates_all <- as.Date(index(log_returns))
 r <- as.numeric(log_returns$r)
-alpha_level <- setup_obj$alpha_level
-window_size <- setup_obj$window_size
+alpha_level  <- setup_obj$alpha_level
+window_size  <- setup_obj$window_size
+window_garch <- setup_obj$window_garch
+if (is.null(window_garch)) window_garch <- 1000
+
+## La fenêtre GARCH doit laisser au moins 250 jours d'évaluation
+if (window_garch > length(r) - 250) {
+  window_garch <- max(window_size, length(r) - 250)
+  message("\u26A0 Série courte : fenêtre GARCH ramenée à ", window_garch, " jours.")
+}
 
 message("\n\U0001F6E0\uFE0F️ Paramètres")
 message("   \U0001F4B9 Action                             : ", ticker_lab)
 message("   \U0001F4C5 Date de début                      : ", start_date)
 message("   \U0001F5D3\uFE0F Date de fin                        : ", end_date)
 message("   \U0001F4CA Nombre d'observations              : ", nrow(log_returns))
-message("   \U0001F4C8 Modèle d'espérance conditionnelle  : ARMA(",p , ",",q,")" )
+message("   \U0001F4C8 Modèle d'espérance conditionnelle  : ARMA(", p_mean, ",", q_mean, ")",
+        ifelse(include_mean, " avec constante", " sans constante"))
 message("   \U0001F4C8 Modèle de variance conditionnelle  : ", best_vm )
 message("   \U0001F4C8 Distribution des erreurs           : ", best_dist)
 message("   \U0001F6E1\uFE0F Mesure de risque                   : VaR(α = ", alpha_level*100, "%)")
-message("   \U0001FA9F Fenêtre glissante                  : ", window_size, " jours")
+message("   \U0001FA9F Fenêtre glissante                  : ", window_size, " jours (GARCH : ", window_garch, " jours)")
 
 
 spec_garch <- ugarchspec(
   variance.model     = list(model = best_vm, garchOrder = c(1, 1)),
-  mean.model         = list(armaOrder = c(p_mean, q_mean), include.mean = TRUE),
+  mean.model         = list(armaOrder = c(p_mean, q_mean), include.mean = include_mean),
   distribution.model = best_dist
 )
 
 roll_garch <- tryCatch({
   ugarchroll(spec_garch, data = log_returns, n.ahead = 1,
-             n.start = window_size, refit.every = 25, refit.window = "moving",
+             n.start = window_garch, refit.every = 25, refit.window = "moving",
+             window.size = window_garch,
              solver = "hybrid", calculate.VaR = TRUE, VaR.alpha = alpha_level)
 }, error = function(e) stop("\u274C Echec ugarchroll : ", conditionMessage(e)))
 
-if (convergence(roll_garch) > 0) {
-  message("\U0001F501 Reprise des fenêtres non convergées...")
-  roll_garch <- resume(roll_garch, solver = "gosolnp", solver.control = list(n.restarts = 1))
+essai <- 0
+while (convergence(roll_garch) > 0 && essai < 3) {
+  essai <- essai + 1
+  message("\U0001F501 Reprise des fenêtres non convergées (essai ", essai, "/3)...")
+  roll_garch <- resume(roll_garch, solver = "gosolnp", solver.control = list(n.restarts = 10))
 }
+if (convergence(roll_garch) > 0) stop("\u274C Des fenêtres GARCH ne convergent toujours pas.")
 
 df_garch <- as.data.frame(roll_garch, which = "VaR")
 
@@ -222,7 +240,7 @@ backtest_one <- function(name, VaR_vec, realized, alpha) {
   pv   <- backtest_pvalues(alpha, realized, VaR_vec)
   p_uc <- if (!is.null(vt$uc.LRp) && is.finite(vt$uc.LRp)) vt$uc.LRp else pv$p_UC
   p_cc <- if (!is.null(vt$cc.LRp) && is.finite(vt$cc.LRp)) vt$cc.LRp else pv$p_CC
-  if (is.nan(vt$uc.LRp) || is.nan(vt$cc.LRp)) {
+  if (isTRUE(is.nan(vt$uc.LRp)) || isTRUE(is.nan(vt$cc.LRp))) {
     message("\u21AA\uFE0F Repli Kupiec/Christoffersen manuel pour : ", name)
   }
   data.frame(
@@ -245,8 +263,9 @@ back_show$p_UC      <- round(back_show$p_UC, 4)
 back_show$p_CC      <- round(back_show$p_CC, 4)
 print(tibble::as_tibble(back_show), width = Inf)
 
-message("\n\u2696\uFE0F  Fonction de perte (Christoffersen & Pelletier, 2004)")
+message("\n\u2696\uFE0F  Fonction de perte quantile (González-Rivera, Lee & Mishra, 2004)")
 
+## Perte quantile (« tick loss ») : L = (alpha - 1{r < VaR}) (r - VaR) >= 0
 loss_fn <- function(alpha, actual, VaR) {
   ifelse(actual < VaR,
          (1 - alpha) * (VaR - actual),   # violation
@@ -261,19 +280,39 @@ df_comp <- df_comp |>
     Loss_RM    = loss_fn(alpha_level, realized, VaR_RM)
   )
 
+## Test de Diebold-Mariano (1995) contre le GARCH : H0, même perte moyenne.
+## Avec power = 1 et des pertes positives, dm.test compare directement les pertes.
+dm_p <- function(l1, l2) {
+  tryCatch(forecast::dm.test(l1, l2, h = 1, power = 1)$p.value, error = function(e) NA_real_)
+}
+
 loss_summary <- df_comp |>
   select(starts_with("Loss_")) |>
   summarise(across(everything(), ~ mean(., na.rm = TRUE))) |>
   pivot_longer(everything(), names_to = "Méthode", values_to = "Moyenne_perte") |>
-  mutate(Méthode = str_remove(Méthode, "Loss_"))
+  mutate(Méthode = str_remove(Méthode, "Loss_"),
+         p_DM_vs_GARCH = sapply(Méthode, function(m)
+           if (m == "GARCH") NA_real_ else round(dm_p(df_comp[[paste0("Loss_", m)]], df_comp$Loss_GARCH), 4))) |>
+  arrange(Moyenne_perte)
 
-print(loss_summary)
+print(loss_summary, width = Inf)
 
 
 lab <- c(GARCH = "GARCH", Hist = "Historique", Norm = "Normale", RM = "RiskMetrics")
-best_raw <- loss_summary$Méthode[which.min(loss_summary$Moyenne_perte)]
+best_raw <- loss_summary$Méthode[1]
 best_var <- unname(lab[best_raw]); if (is.na(best_var)) best_var <- best_raw
 message("\U0001F947 Méthode VaR la plus performante (perte minimale) : ", best_var)
+
+## L'écart est-il significatif ? Comparaison du meilleur avec le GARCH
+if (best_raw != "GARCH") {
+  p_best <- loss_summary$p_DM_vs_GARCH[1]
+  message("   Diebold-Mariano contre le GARCH : p-value = ", p_best,
+          if (isTRUE(p_best >= 0.05)) " (écart non significatif à 5 %)" else " (écart significatif à 5 %)")
+} else {
+  autres <- loss_summary$p_DM_vs_GARCH[-1]
+  message("   Diebold-Mariano : écart significatif à 5 % avec ", sum(autres < 0.05, na.rm = TRUE),
+          " méthode(s) sur ", length(autres))
+}
 
 message("\n\U0001F4BE Résultats Value at Risk sauvegardés dans ", "VaR.RDS" , "\n")
 
