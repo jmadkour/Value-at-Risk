@@ -146,13 +146,8 @@ message("\n\U0001F4C8 Visualisation des VaR")
 
 df_long <- df_comp |>
   pivot_longer(cols = starts_with("VaR_"), names_to = "Méthode", values_to = "VaR") |>
-  mutate(Méthode = case_match(
-    Méthode,
-    "VaR_GARCH" ~ "GARCH",
-    "VaR_Hist"  ~ "Historique",
-    "VaR_Norm"  ~ "Normale",
-    "VaR_RM"    ~ "RiskMetrics"
-  ))
+  mutate(Méthode = unname(c(VaR_GARCH = "GARCH", VaR_Hist = "Historique",
+                            VaR_Norm  = "Normale", VaR_RM  = "RiskMetrics")[Méthode]))
 
 cols <- c("GARCH" = "#F8766D", "Historique" = "#7CAE00",
           "Normale" = "#00BFC4", "RiskMetrics" = "#C77CFF")

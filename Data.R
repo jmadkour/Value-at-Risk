@@ -167,15 +167,19 @@ message("\U0001F9EA Test de normalité de Jarque-Bera (H0: Normalité)")
 print(jb_test)
 
 message("\U0001F9EA TESTS DE STATIONNARITE")
-stationarity_tests <- function(x, name = "Série") {
+## ADF et PP (tseries) incluent une tendance linéaire : pour comparer ce qui est
+## comparable, KPSS teste la stationnarité autour d'une tendance (null = "Trend")
+## pour les log-prix, et autour d'une constante (null = "Level") pour les rendements.
+stationarity_tests <- function(x, name = "Série", kpss_null = "Level") {
   cat("\n\u27A1\uFE0F Tests de stationnarité des ", name,  ": ")
   x <- as.numeric(x)
   ## suppressWarnings : tseries signale seulement que la p-value est bornée par sa table
   cat("\n     ADF  (H0: non-stationnarité) : p-value = ", round(suppressWarnings(adf.test(x)$p.value), 4))
   cat("\n     PP   (H0: non-stationnarité) : p-value = ", round(suppressWarnings(pp.test(x)$p.value), 4))
-  cat("\n     KPSS (H0: stationnarité)     : p-value = ", round(suppressWarnings(kpss.test(x)$p.value), 4), '\n')
+  cat("\n     KPSS (H0: stationnarité", ifelse(kpss_null == "Trend", "autour d'une tendance", "en niveau"),
+      ") : p-value = ", round(suppressWarnings(kpss.test(x, null = kpss_null)$p.value), 4), '\n')
 }
-stationarity_tests(log(prices), "log-prix")
+stationarity_tests(log(prices), "log-prix", kpss_null = "Trend")
 stationarity_tests(log_returns, "rendements")
 
 message("\n\U0001F4BE Données sauvegardées dans ", "data.RDS\n")
