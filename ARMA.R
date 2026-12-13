@@ -1,9 +1,17 @@
 
 message("\n3\uFE0F\u20E3 MODELISATION ARMA (Box & Jenkins)\n")
 
-if (!file.exists("data.RDS")) stop("\u26A0 data.RDS manquant. Exécutez data.R d'abord.")
+if (!file.exists("data.RDS")) stop("\u26A0 data.RDS manquant. Exécutez Data.R d'abord.")
+
 data_obj <- readRDS("data.RDS")
 log_returns <- data_obj$log_returns
+
+message("\n\U0001F6E0\uFE0F️ Paramètres")
+message("   \U0001F4B9 Action               : ", ticker)
+message("   \U0001F5D3\uFE0F Date de début        : ", start_date)
+message("   \U0001F5D3\uFE0F Date de fin          : ", end_date)
+message("   \U0001F4CA Nombre d'observation : ", nrow(log_returns))
+
 
 cat("\n\u2705 IDENTIFICATION\n")
 
@@ -77,8 +85,16 @@ message("\n\U0001F3C6 Modèle retenu par le BIC : ARMA(", p, ",", q, ")\n")
 
 cat("\n\u2705 ESTIMATION\n")
 
-fit <- arma(log_returns, order = c(p, 0, q))
-print(summary(fit))
+## --- Estimation robuste : repli si TSA::arma échoue (cas limite ARMA(0,0) inclus) ---
+fit <- tryCatch(
+  arma(log_returns, order = c(p, 0, q)),
+  error = function(e) {
+    message("\u26A0\uFE0F TSA::arma a échoué (", conditionMessage(e),
+            ") : repli sur forecast::Arima.")
+    forecast::Arima(as.numeric(log_returns), order = c(p, 0, q), include.mean = TRUE)
+  }
+)
+print(fit)
 
 cat("\n\u2705 VALIDATION\n")
 
@@ -87,18 +103,15 @@ resid <- residuals(fit)
 message("\n\U0001F9EA Tests sur les résidus")
 
 cat("\n\u27A1\uFE0F Test de Ljung-Box (H0: Indépendance)\n")
-
-for (lags in 1:5) {
-  lbtest = Box.test(resid, lag = lags, type = "Ljung-Box")
-  cat("     Ljung-Box(",lags,") : p-value = " ,
-      round(lbtest$p.value, 4), "\n")}
-
+for (lags in (p + q + 1):(p + q + 5)) {
+  lbtest <- Box.test(resid, lag = lags, type = "Ljung-Box", fitdf = p + q)
+  cat("     Ljung-Box(", lags, ") : p-value = ", round(lbtest$p.value, 4), "\n")
+}
 cat("\n\u27A1\uFE0F Test de Box-Pierce (H0: Indépendance)\n")
-
-for (lags in 1:5) {
-  bptest = Box.test(resid, lag = lags, type = "Box-Pierce")
-  cat("     Box-Pierce(",lags,") : p-value = " ,
-      round(bptest$p.value, 4), "\n")}
+for (lags in (p + q + 1):(p + q + 5)) {
+  bptest <- Box.test(resid, lag = lags, type = "Box-Pierce", fitdf = p + q)
+  cat("     Box-Pierce(", lags, ") : p-value = ", round(bptest$p.value, 4), "\n")
+}
 
 cat("\n\u27A1\uFE0F Test ARCH (H0: Homoscédasticité)\n")
 for (lags in 1:5){

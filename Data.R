@@ -1,12 +1,18 @@
 
 message("\n2\uFE0F\u20E3 TELECHARGEMENT ET ANALYSE EXPLORATOIRE DES DONNEES")
 
-if (!file.exists("setup.RDS")) stop("\u26A0 setup.RDS manquant. Exécutez setup.R d'abord.")
+if (!file.exists("setup.RDS")) stop("\u26A0 setup.RDS manquant. Exécutez Setup.R d'abord.")
 setup_obj <- readRDS("setup.RDS")
 
 ticker <- setup_obj$ticker
 start_date <- setup_obj$start_date
 end_date <- setup_obj$end_date
+
+message("\n\U0001F6E0\uFE0F️ Paramètres")
+message("   \U0001F4B9 Action            : ", ticker)
+message("   \U0001F5D3\uFE0F Date de début     : ", start_date)
+message("   \U0001F5D3\uFE0F Date de fin       : ", end_date)
+
 
 cat("\n\U0001F4E5 Téléchargement des données ", ticker, " à partir de Yahoo Finance: \n")
 

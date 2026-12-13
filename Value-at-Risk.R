@@ -2,10 +2,12 @@
 message("\n5\uFE0F\u20E3 VALUE-AT-RISK")
 
 
-if (!file.exists("setup.RDS")) stop("⚠ setup.RDS manquant. Exécutez setup.R d'abord.")
+if (!file.exists("setup.RDS")) stop("\u26A0 setup.RDS manquant. Exécutez setup.R d'abord.")
+
 setup_obj <- readRDS("setup.RDS")
 
-if (!file.exists("garch.RDS")) stop("📦 garch.RDS manquant. Exécutez GARCH.R d'abord.")
+if (!file.exists("garch.RDS")) stop("\U0001F4E6 garch.RDS manquant. Exécutez GARCH.R d'abord.")
+
 garch_obj <- readRDS("garch.RDS")
 log_returns <- garch_obj$log_returns
 
@@ -15,27 +17,32 @@ best_dist <- garch_obj$best_dist
 if (is.null(best_vm))   best_vm   <- garch_obj$best_fit@model$modeldesc$vmodel
 if (is.null(best_dist)) best_dist <- garch_obj$best_fit@model$modeldesc$distribution
 
+p_mean <- garch_obj$p; if (is.null(p_mean)) p_mean <- 0
+q_mean <- garch_obj$q; if (is.null(q_mean)) q_mean <- 0
+
 ticker_lab <- garch_obj$ticker
 if (is.null(ticker_lab)) ticker_lab <- "Actif"
 
-message("   ✅ ", nrow(log_returns), " observations chargées")
-message("   ├─ Actif         : ", ticker_lab)
-message("   ├─ Famille GARCH : ", best_vm)
-message("   └─ Distribution  : ", best_dist)
-
-dates_all <- index(log_returns)
+dates_all <- as.Date(index(log_returns))
 r <- as.numeric(log_returns$r)
 alpha_level <- setup_obj$alpha_level
 window_size <- setup_obj$window_size
-message("   ├─ Niveau VaR    : ", 100 * (1 - alpha_level), "%")
-message("   └─ Fenêtre       : ", window_size, " jours")
 
-message("\n📉 Estimation rolling GARCH (VaR ", 100 * (1 - alpha_level), "%)...")
+message("\n\U0001F4C9 Estimation rolling GARCH (VaR α = ", 100 * alpha_level, " %)...")
+message("   \U0001F4B9 Action                             : ", ticker_lab)
+message("   \U0001F5D3\uFE0F Date de début                      : ", start_date)
+message("   \U0001F5D3\uFE0F Date de fin                        : ", end_date)
+message("   \U0001F4CA Nombre d'observation               : ", nrow(log_returns))
+message("   \U0001F4C8 Modèle d'espérance conditionnelle  : ARMA(",p , ",",q,")" )
+message("   \U0001F4C8 Modèle de variance conditionnelle  : ", best_vm )
+message("   \U0001F4C8 Distribution des erreurs           : ", best_dist)
+message("   \U0001F9BA Value at Risk                      : α = ", alpha_level*100, " % (ance ", 100*(1-alpha), " %)")
+message("   \U0001FA9F Fenêtre glissante                  : ", window_size, " jours")
 
-message("   🔁 Modèle récupéré automatiquement : ", best_vm, " + ", best_dist)
+
 spec_garch <- ugarchspec(
-  variance.model = list(model = best_vm, garchOrder = c(1, 1)),
-  mean.model = list(armaOrder = c(0, 0), include.mean = TRUE),
+  variance.model     = list(model = best_vm, garchOrder = c(1, 1)),
+  mean.model         = list(armaOrder = c(p_mean, q_mean), include.mean = TRUE),
   distribution.model = best_dist
 )
 
@@ -43,10 +50,10 @@ roll_garch <- tryCatch({
   ugarchroll(spec_garch, data = log_returns, n.ahead = 1,
              n.start = window_size, refit.every = 25, refit.window = "moving",
              solver = "hybrid", calculate.VaR = TRUE, VaR.alpha = alpha_level)
-}, error = function(e) stop("❌ Échec ugarchroll : ", conditionMessage(e)))
+}, error = function(e) stop("\u274C Echec ugarchroll : ", conditionMessage(e)))
 
 if (convergence(roll_garch) > 0) {
-  message("   🔁 Reprise des fenêtres non convergées...")
+  message("\U0001F501 Reprise des fenêtres non convergées...")
   roll_garch <- resume(roll_garch, solver = "gosolnp", solver.control = list(n.restarts = 1))
 }
 
@@ -61,11 +68,11 @@ if (length(v_col) == 0) v_col <- grep("VaR", names(df_garch), value = TRUE)
 if (length(v_col) == 0) v_col <- setdiff(names(df_garch), "realized")
 
 if (length(v_col) == 0) {
-  stop("❌ Impossible d'extraire la colonne VaR GARCH. Colonnes disponibles : ",
+  stop("\u274C Impossible d'extraire la colonne VaR GARCH. Colonnes disponibles : ",
        paste(names(df_garch), collapse = ", "))
 }
 
-message("   🔎 Colonne VaR détectée : ", v_col[1])
+message("\U0001F50E Colonne VaR détectée : ", v_col[1])
 
 VaR_garch <- as.numeric(df_garch[[v_col[1]]])
 
@@ -79,10 +86,10 @@ df_garch_clean <- data.frame(date = dates_garch[keep_idx],
                              VaR_GARCH = VaR_garch[keep_idx],
                              realized = realized[keep_idx])
 
-message("   ✅ VaR GARCH extraite (", nrow(df_garch_clean), " jours valides)")
+message("\u2705 VaR GARCH extraite (", nrow(df_garch_clean), " jours valides)")
 
 
-message("\n🔄 Calcul des VaR alternatives (rolling, fenêtre = ", window_size, " jours)...")
+message("\n\U0001F501 Calcul des VaR alternatives (rolling, fenêtre = ", window_size, " jours)...")
 
 compute_rolling_var <- function(r, window, alpha) {
   n <- length(r)
@@ -104,7 +111,10 @@ compute_rolling_var <- function(r, window, alpha) {
 
 roll_vars <- compute_rolling_var(r, window_size, alpha_level)
 
-idx_match <- match(df_garch_clean$date, dates_all)
+idx_match <- match(as.Date(df_garch_clean$date), dates_all)
+n_ok <- sum(!is.na(idx_match))
+message("   ├─ Dates appariées : ", n_ok, "/", length(idx_match))
+if (n_ok == 0) stop("\u274C Aucun appariement de dates : vérifiez les classes (Date vs POSIXct).")
 
 df_comp <- data.frame(
   date = df_garch_clean$date,
@@ -116,9 +126,9 @@ df_comp <- data.frame(
 ) %>%
   filter(complete.cases(.))
 
-message("   ✅ Comparaison finale sur ", nrow(df_comp), " jours")
+message("\u2705 Comparaison finale sur ", nrow(df_comp), " jours")
 
-message("\n📈 Visualisation des VaR")
+message("\n\U0001F4C8 Visualisation des VaR")
 
 
 
@@ -136,6 +146,13 @@ cols <- c("GARCH-t" = "#F8766D", "Historique" = "#7CAE00",
           "Normale" = "#00BFC4", "RiskMetrics" = "#C77CFF")
 
 methodes <- c("GARCH-t", "Historique", "Normale", "RiskMetrics")
+
+## Garde-fou anti-artefacts : correspondance exacte des noms de méthodes
+stopifnot(
+  !anyNA(df_long$Méthode),
+  all(unique(df_long$Méthode) %in% names(cols)),
+  all(methodes %in% names(cols))
+)
 
 for (m in methodes) {
   df_m <- df_long[df_long$Méthode == m, ]
@@ -161,7 +178,29 @@ p_all <- ggplot(df_long, aes(x = date)) +
 
 print(p_all)
 
-message("\n🧪 Backtesting des VaR (couverture inconditionnelle et conditionnelle)")
+message("\n\U0001F9EA Backtesting des VaR (couverture inconditionnelle et conditionnelle)")
+
+## --- Repli manuel : Kupiec (1995) et Christoffersen (1998) ---
+backtest_pvalues <- function(alpha, actual, VaR) {
+  exc <- as.integer(actual < VaR)
+  n <- length(exc); N <- sum(exc); p <- N / n
+  if (N == 0 || N == n) return(list(p_UC = NA_real_, p_CC = NA_real_))
+  lr_uc <- -2 * ((n - N) * log(1 - p) + N * log(p) -
+                   (n - N) * log(1 - alpha) - N * log(alpha))
+  prev <- exc[-n]; curr <- exc[-1]
+  n00 <- sum(prev == 0 & curr == 0); n01 <- sum(prev == 0 & curr == 1)
+  n10 <- sum(prev == 1 & curr == 0); n11 <- sum(prev == 1 & curr == 1)
+  eps <- .Machine$double.eps
+  p_hat <- (n01 + n11) / max(n00 + n01 + n10 + n11, 1)
+  pi01  <- n01 / max(n00 + n01, eps)
+  pi11  <- n11 / max(n10 + n11, eps)
+  lr_ind <- -2 * (n00 * log(max(1 - p_hat, eps)) + n01 * log(max(p_hat, eps)) +
+                    n10 * log(max(1 - p_hat, eps)) + n11 * log(max(p_hat, eps)) -
+                    n00 * log(max(1 - pi01, eps)) - n01 * log(max(pi01, eps)) -
+                    n10 * log(max(1 - pi11, eps)) - n11 * log(max(pi11, eps)))
+  list(p_UC = pchisq(max(lr_uc, 0), df = 1, lower.tail = FALSE),
+       p_CC = pchisq(max(lr_uc, 0) + max(lr_ind, 0), df = 2, lower.tail = FALSE))
+}
 
 backtest_one <- function(name, VaR_vec, realized, alpha) {
   keep <- is.finite(VaR_vec) & is.finite(realized)
@@ -176,7 +215,7 @@ backtest_one <- function(name, VaR_vec, realized, alpha) {
   vt <- tryCatch(
     rugarch::VaRTest(alpha, actual = realized, VaR = VaR_vec),
     error = function(e) {
-      warning("⚠ rugarch::VaRTest échoué pour ", name, ": ", conditionMessage(e))
+      warning("\u26A0\uFE0F rugarch::VaRTest échoué pour ", name, ": ", conditionMessage(e))
       return(NULL)
     }
   )
@@ -188,8 +227,12 @@ backtest_one <- function(name, VaR_vec, realized, alpha) {
   }
   viol <- as.integer(vt$actual.exceed)
   rate <- viol / length(realized)
-  p_uc <- if (!is.null(vt$uc.LRp)) vt$uc.LRp else NA_real_
-  p_cc <- if (!is.null(vt$cc.LRp)) vt$cc.LRp else NA_real_
+  pv   <- backtest_pvalues(alpha, realized, VaR_vec)
+  p_uc <- if (!is.null(vt$uc.LRp) && is.finite(vt$uc.LRp)) vt$uc.LRp else pv$p_UC
+  p_cc <- if (!is.null(vt$cc.LRp) && is.finite(vt$cc.LRp)) vt$cc.LRp else pv$p_CC
+  if (is.nan(vt$uc.LRp) || is.nan(vt$cc.LRp)) {
+    message("\u21AA\uFE0F Repli Kupiec/Christoffersen manuel pour : ", name)
+  }
   data.frame(
     Méthode = name, Violations = viol, Taux_viol = rate,
     p_UC = round(p_uc, 4), p_CC = round(p_cc, 4), stringsAsFactors = FALSE
@@ -203,12 +246,19 @@ back_df <- bind_rows(
   backtest_one("RiskMetrics",           df_comp$VaR_RM,    df_comp$realized, alpha_level)
 )
 
-print(back_df, digits = 4)
+## Affichage en un seul bloc (pas de scission des colonnes en console)
+back_show <- back_df
+back_show$Taux_viol <- round(back_show$Taux_viol, 4)
+back_show$p_UC      <- round(back_show$p_UC, 4)
+back_show$p_CC      <- round(back_show$p_CC, 4)
+print(tibble::as_tibble(back_show), width = Inf)
 
-message("\n⚖️  Fonction de perte (Christoffersen & Pelletier, 2004)")
+message("\n\u2696\uFE0F  Fonction de perte (Christoffersen & Pelletier, 2004)")
 
 loss_fn <- function(alpha, actual, VaR) {
-  ifelse(actual < VaR, -alpha * actual, (1 - alpha) * actual)
+  ifelse(actual < VaR,
+         (1 - alpha) * (VaR - actual),   # violation
+         alpha * (actual - VaR))         # non-violation
 }
 
 df_comp <- df_comp |>
@@ -227,7 +277,14 @@ loss_summary <- df_comp |>
 
 print(loss_summary)
 
-message("\n\U0001F4BE Sauvegarde des résultats → VaR.RDS")
+
+lab <- c(GARCH = "GARCH-t", Hist = "Historique", Norm = "Normale", RM = "RiskMetrics")
+best_raw <- loss_summary$Méthode[which.min(loss_summary$Moyenne_perte)]
+best_var <- unname(lab[best_raw]); if (is.na(best_var)) best_var <- best_raw
+message("\U0001F947 Méthode VaR la plus performante (perte minimale) : ", best_var)
+
+message("\n\U0001F4BE Résultats Value at Risk sauvegardés dans ", "VaR.RDS" , "\n")
+
 saveRDS(list(
   data = df_comp,
   backtest = back_df,
@@ -243,12 +300,6 @@ saveRDS(list(
   )
 ), file = "VaR.RDS")
 
-message("   ✅ Résultats, backtests et pertes sauvegardés")
+message("\U0001F389 PIPELINE TERMINÉ AVEC SUCCÈS !")
 
-lab <- c(GARCH = "GARCH-t", Hist = "Historique", Norm = "Normale", RM = "RiskMetrics")
-best_raw <- loss_summary$Méthode[which.min(loss_summary$Moyenne_perte)]
-best_var <- unname(lab[best_raw]); if (is.na(best_var)) best_var <- best_raw
 
-message("🎉 PIPELINE TERMINÉ AVEC SUCCÈS !")
-
-message("   🥇 Méthode VaR la plus performante (perte minimale) : ", best_var)

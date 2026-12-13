@@ -8,6 +8,13 @@ log_returns <- arma_obj$log_returns
 p <- arma_obj$p
 q <- arma_obj$q
 
+message("\n\U0001F6E0\uFE0F️ Paramètres")
+message("   \U0001F4B9 Action                             : ", ticker)
+message("   \U0001F5D3\uFE0F Date de début                      : ", start_date)
+message("   \U0001F5D3\uFE0F Date de fin                        : ", end_date)
+message("   \U0001F4CA Nombre d'observation               : ", nrow(log_returns))
+message("   \U0001F4C8 Modèle d'espérance conditionnelle  : ARMA(",p , ",",q,")" )
+
 grid <- expand.grid(
   vm = c("sGARCH", "gjrGARCH", "eGARCH"),
   dist = c("norm", "std", "sstd"),
@@ -81,12 +88,32 @@ rownames(comp_df) <- NULL
 
 print(comp_df, row.names = FALSE)
 
+## --- Sélection du meilleur modèle par BIC (ligne 1 = BIC minimal, df déjà trié) ---
+best_vm   <- comp_df$Modele[1]
+best_dist <- comp_df$Distribution[1]
+best_key  <- paste(best_vm, best_dist, sep = "_")
+best_fit  <- results[[best_key]]$fit
+
+## Ceinture de sécurité : cohérence des longueurs
+stopifnot(length(sigma(best_fit)) == NROW(log_returns))
+
+## --- Interprétation conditionnée au signe du coefficient de levier gamma1 ---
+cf     <- coef(best_fit)
+gamma1 <- if ("gamma1" %in% names(cf)) as.numeric(cf[["gamma1"]]) else NA_real_
+
 if (best_vm == "sGARCH") {
   interp_vm <- "Volatilité symétrique (pas d'effet de levier)."
-} else if (best_vm == "gjrGARCH") {
-  interp_vm <- "Volatilité asymétrique (capture l'effet de levier via GJR)."
+} else if (is.na(gamma1)) {
+  interp_vm <- paste0("Volatilité asymétrique (", best_vm,
+                      ") : coefficient de levier non disponible.")
+} else if (gamma1 < 0) {
+  interp_vm <- paste0("Volatilité asymétrique (", best_vm,
+                      ") : effet de levier classique (gamma1 = ", round(gamma1, 4),
+                      " < 0 : les chocs négatifs augmentent davantage la volatilité).")
 } else {
-  interp_vm <- "Volatilité asymétrique (capture l'effet de levier via exponentielle)."
+  interp_vm <- paste0("Volatilité asymétrique (", best_vm,
+                      ") : levier inverse (gamma1 = ", round(gamma1, 4),
+                      " > 0 : les chocs positifs augmentent davantage la volatilité).")
 }
 
 if (best_dist == "norm") {

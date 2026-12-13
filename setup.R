@@ -1,19 +1,24 @@
 
+
+
+rm(list = ls()) ; cat("\014")
+if (length(dev.list()) > 0) graphics.off()
+
 message("\n1\uFE0F\u20E3 CONFIGURATION DU PIPELINE")
 
-actif <- "AAPL"
-start <- "2015-01-01"
+actif <- "NFLX"
+start <- "2010-01-01"
 end <- "2026-11-30"
 alpha <- 0.05
 window <- 500
 
 
 message("\n\U0001F6E0\uFE0F️ Paramètres")
-message("   \u251C\u2500 Action            : ", actif)
-message("   \u251C\u2500 Date de début     : ", start)
-message("   \u251C\u2500 Date de fin       : ", end)
-message("   \u251C\u2500 Value at Risk     : VaR(", alpha*100, "%)")
-message("   \u2514\u2500 Fenêtre glissante : ", window, " jours")
+message("   \U0001F4B9 Action            : ", actif)
+message("   \U0001F5D3\uFE0F Date de début     : ", start)
+message("   \U0001F5D3\uFE0F Date de fin       : ", end)
+message("   \U0001F9BA Value at Risk     : α = ", alpha*100, " % (niveau de confiance ", 100*(1-alpha), " %)")
+message("   \U0001FA9F Fenêtre glissante : ", window, " jours")
 
 cat("\n\U0001F5C3\uFE0F️ Chargement des packages \n")
 
@@ -40,7 +45,7 @@ file = "setup.RDS")
 
 cat("\n\U0001F680 Lancement automatique du pipeline \n")
 
-source("Data.r")
-source("ARMA.r")
-source("GARCH.r")
-source("Value-at-Risk.r")
+source("Data.R")
+source("ARMA.R")
+source("GARCH.R")
+source("Value-at-Risk.R")
