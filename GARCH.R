@@ -10,9 +10,9 @@ q <- arma_obj$q
 
 message("\n\U0001F6E0\uFE0F️ Paramètres")
 message("   \U0001F4B9 Action                             : ", ticker)
-message("   \U0001F5D3\uFE0F Date de début                      : ", start_date)
+message("   \U0001F4C5 Date de début                      : ", start_date)
 message("   \U0001F5D3\uFE0F Date de fin                        : ", end_date)
-message("   \U0001F4CA Nombre d'observation               : ", nrow(log_returns))
+message("   \U0001F4CA Nombre d'observations              : ", nrow(log_returns))
 message("   \U0001F4C8 Modèle d'espérance conditionnelle  : ARMA(",p , ",",q,")" )
 
 grid <- expand.grid(
@@ -117,21 +117,22 @@ if (best_vm == "sGARCH") {
 }
 
 if (best_dist == "norm") {
-  interp_dist <- "Queues de distribution fines (loi Normale)."
+  interp_dist <- "Loi normale, les queues de la distribution sont fines."
 } else if (best_dist == "std") {
-  interp_dist <- "Queues de distribution épaisses (loi de Student)."
+  interp_dist <- "Loi de Student, les queues de la distribution sont épaisses."
 } else {
-  interp_dist <- "Queues épaisses et asymétriques (loi Skewed Student)."
+  interp_dist <- "Loi Skewed Student, la distribution est asymétrique et à queues épaisses."
 }
 
 message("\n\U0001F3C6 Modèle retenu par le BIC : ", best_vm, " + ", best_dist)
-message("\n\U0001F4A1 Interprétation : ")
-message("     ", interp_vm)
-message("     ", interp_dist)
 
 cat("\n\u2705 ESTIMATION\n")
 
 print(best_fit)
+
+message("\n\U0001F4A1 ", interp_vm)
+
+message("\n\U0001F4A1 ", interp_dist)
 
 
 cat("\n\u2705 VALIDATION\n")

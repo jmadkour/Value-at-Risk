@@ -10,7 +10,7 @@ end_date <- setup_obj$end_date
 
 message("\n\U0001F6E0\uFE0F️ Paramètres")
 message("   \U0001F4B9 Action            : ", ticker)
-message("   \U0001F5D3\uFE0F Date de début     : ", start_date)
+message("   \U0001F4C5 Date de début     : ", start_date)
 message("   \U0001F5D3\uFE0F Date de fin       : ", end_date)
 
 
@@ -101,23 +101,58 @@ p_acf <- ggplot(df_acf, aes(x = lag, y = acf)) +
   theme_minimal()
 print(p_acf)
 
-message("\n\U0001F4CA Statistiques descriptives des rendements")
+message("\n\U0001F4CA Statistiques descriptives des rendements\n")
+
 desc_stats <- psych::describe(log_returns)
-print(desc_stats)
+
+tableau_stats <- as.data.frame(desc_stats) %>%
+  transmute(
+    Moyenne       = mean,
+    `Ecart-type`  = sd,
+    Asymetrie     = skew,
+    Aplatissement = kurtosis + 3
+  ) %>%
+  pivot_longer(
+    cols      = everything(),
+    names_to  = "Statistique",
+    values_to = "Valeur"
+  ) %>%
+  mutate(
+    Interpretation = case_when(
+      Statistique == "Moyenne" & Valeur > 0 ~ "Rendement moyen positif (tendance haussière)",
+      Statistique == "Moyenne" & Valeur < 0 ~ "Rendement moyen négatif (tendance baissière)",
+      Statistique == "Moyenne" & abs(Valeur) < 0.01 ~ "Rendement moyen nul",
+      
+      Statistique == "Ecart-type" ~ sprintf("Volatilité de %.2f%% par période (dispersion autour de la moyenne)", Valeur * 100),
+      
+      Statistique == "Asymetrie" & abs(Valeur) < 0.01 ~ "Distribution symétrique",
+      Statistique == "Asymetrie" & Valeur < 0 ~ "Asymétrie à gauche (pertes extrêmes plus fréquentes)",
+      Statistique == "Asymetrie" & Valeur > 0 ~ "Asymétrie à droite (gains extrêmes plus fréquents)",
+      
+      Statistique == "Aplatissement" & abs(Valeur-3) < 0.01 ~ "Mésokurtique (= 3 : queues conformes à une loi normale)",
+      Statistique == "Aplatissement" & Valeur > 3 ~ "Leptokurtique (> 3 : queues épaisses, chocs extrêmes fréquents)",
+      Statistique == "Aplatissement" & Valeur < 3 ~ "Platykurtique (< 3 : queues fines, chocs extrêmes rares)"
+    ),
+    Valeur = round(Valeur, 4)
+  )
+
+# Affichage console ou mise en forme Markdown/HTML
+print(tableau_stats)
+# knitr::kable(tableau_stats)
 
 message("\n\U0001F9EA Test d'asymétrie d'Agostino (H0: Skewness = 0)")
 skew_test <- agostino.test(log_returns)
 print(skew_test)
 
-message("\n\U0001F9EA Test d'aplatissement d'Anscombe-Glynn (H0: Kurtosis = 3)")
+message("\U0001F9EA Test d'aplatissement d'Anscombe-Glynn (H0: Kurtosis = 3)")
 kurt_test <- anscombe.test(log_returns)
 print(kurt_test)
 
-message("\n\U0001F9EA Test de normalité de Jarque-Bera (H0: Normalité)")
+message("\U0001F9EA Test de normalité de Jarque-Bera (H0: Normalité)")
 jb_test <- jarque.bera.test(log_returns)
 print(jb_test)
 
-message("\n\U0001F9EA TESTS DE STATIONNARITE")
+message("\U0001F9EA TESTS DE STATIONNARITE")
 stationarity_tests <- function(x, name = "Série") {
   cat("\n\u27A1\uFE0F Tests de stationnarité des ", name,  ": ")
   cat("\n     ADF  (H0: non-stationnarité) : p-value = ", round(adf.test(x)$p.value, 4))

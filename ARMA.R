@@ -7,10 +7,10 @@ data_obj <- readRDS("data.RDS")
 log_returns <- data_obj$log_returns
 
 message("\n\U0001F6E0\uFE0F️ Paramètres")
-message("   \U0001F4B9 Action               : ", ticker)
-message("   \U0001F5D3\uFE0F Date de début        : ", start_date)
-message("   \U0001F5D3\uFE0F Date de fin          : ", end_date)
-message("   \U0001F4CA Nombre d'observation : ", nrow(log_returns))
+message("   \U0001F4B9 Action                 : ", ticker)
+message("   \U0001F4C5 Date de début          : ", start_date)
+message("   \U0001F5D3\uFE0F Date de fin            : ", end_date)
+message("   \U0001F4CA Nombre d'observations  : ", nrow(log_returns))
 
 
 cat("\n\u2705 IDENTIFICATION\n")

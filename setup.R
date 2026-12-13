@@ -6,11 +6,11 @@ if (length(dev.list()) > 0) graphics.off()
 
 message("\n1\uFE0F\u20E3 CONFIGURATION DU PIPELINE")
 
-actif <- "NFLX"
+actif <- "STLA"
 start <- "2010-01-01"
-end <- "2026-11-30"
+end <- "2026-12-13"
 alpha <- 0.05
-window <- 500
+window <- 250
 
 
 message("\n\U0001F6E0\uFE0F️ Paramètres")

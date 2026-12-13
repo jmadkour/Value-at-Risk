@@ -28,15 +28,15 @@ r <- as.numeric(log_returns$r)
 alpha_level <- setup_obj$alpha_level
 window_size <- setup_obj$window_size
 
-message("\n\U0001F4C9 Estimation rolling GARCH (VaR α = ", 100 * alpha_level, " %)...")
+message("\n\U0001F6E0\uFE0F️ Paramètres")
 message("   \U0001F4B9 Action                             : ", ticker_lab)
-message("   \U0001F5D3\uFE0F Date de début                      : ", start_date)
+message("   \U0001F4C5 Date de début                      : ", start_date)
 message("   \U0001F5D3\uFE0F Date de fin                        : ", end_date)
-message("   \U0001F4CA Nombre d'observation               : ", nrow(log_returns))
+message("   \U0001F4CA Nombre d'observations              : ", nrow(log_returns))
 message("   \U0001F4C8 Modèle d'espérance conditionnelle  : ARMA(",p , ",",q,")" )
 message("   \U0001F4C8 Modèle de variance conditionnelle  : ", best_vm )
 message("   \U0001F4C8 Distribution des erreurs           : ", best_dist)
-message("   \U0001F9BA Value at Risk                      : α = ", alpha_level*100, " % (ance ", 100*(1-alpha), " %)")
+message("   \U0001F6E1\uFE0F Mesure de risque                   : VaR(α = ", alpha_level*100, "%)")
 message("   \U0001FA9F Fenêtre glissante                  : ", window_size, " jours")
 
 
@@ -72,8 +72,6 @@ if (length(v_col) == 0) {
        paste(names(df_garch), collapse = ", "))
 }
 
-message("\U0001F50E Colonne VaR détectée : ", v_col[1])
-
 VaR_garch <- as.numeric(df_garch[[v_col[1]]])
 
 realized <- as.numeric(df_garch$realized)
@@ -85,9 +83,6 @@ keep_idx <- is.finite(VaR_garch) & is.finite(realized)
 df_garch_clean <- data.frame(date = dates_garch[keep_idx],
                              VaR_GARCH = VaR_garch[keep_idx],
                              realized = realized[keep_idx])
-
-message("\u2705 VaR GARCH extraite (", nrow(df_garch_clean), " jours valides)")
-
 
 message("\n\U0001F501 Calcul des VaR alternatives (rolling, fenêtre = ", window_size, " jours)...")
 
@@ -112,8 +107,9 @@ compute_rolling_var <- function(r, window, alpha) {
 roll_vars <- compute_rolling_var(r, window_size, alpha_level)
 
 idx_match <- match(as.Date(df_garch_clean$date), dates_all)
+
 n_ok <- sum(!is.na(idx_match))
-message("   ├─ Dates appariées : ", n_ok, "/", length(idx_match))
+
 if (n_ok == 0) stop("\u274C Aucun appariement de dates : vérifiez les classes (Date vs POSIXct).")
 
 df_comp <- data.frame(
@@ -130,24 +126,21 @@ message("\u2705 Comparaison finale sur ", nrow(df_comp), " jours")
 
 message("\n\U0001F4C8 Visualisation des VaR")
 
-
-
 df_long <- df_comp |>
   pivot_longer(cols = starts_with("VaR_"), names_to = "Méthode", values_to = "VaR") |>
   mutate(Méthode = case_match(
     Méthode,
-    "VaR_GARCH" ~ "GARCH-t",
+    "VaR_GARCH" ~ "GARCH",
     "VaR_Hist"  ~ "Historique",
     "VaR_Norm"  ~ "Normale",
     "VaR_RM"    ~ "RiskMetrics"
   ))
 
-cols <- c("GARCH-t" = "#F8766D", "Historique" = "#7CAE00",
+cols <- c("GARCH" = "#F8766D", "Historique" = "#7CAE00",
           "Normale" = "#00BFC4", "RiskMetrics" = "#C77CFF")
 
-methodes <- c("GARCH-t", "Historique", "Normale", "RiskMetrics")
+methodes <- c("GARCH", "Historique", "Normale", "RiskMetrics")
 
-## Garde-fou anti-artefacts : correspondance exacte des noms de méthodes
 stopifnot(
   !anyNA(df_long$Méthode),
   all(unique(df_long$Méthode) %in% names(cols)),
@@ -180,7 +173,6 @@ print(p_all)
 
 message("\n\U0001F9EA Backtesting des VaR (couverture inconditionnelle et conditionnelle)")
 
-## --- Repli manuel : Kupiec (1995) et Christoffersen (1998) ---
 backtest_pvalues <- function(alpha, actual, VaR) {
   exc <- as.integer(actual < VaR)
   n <- length(exc); N <- sum(exc); p <- N / n
@@ -278,7 +270,7 @@ loss_summary <- df_comp |>
 print(loss_summary)
 
 
-lab <- c(GARCH = "GARCH-t", Hist = "Historique", Norm = "Normale", RM = "RiskMetrics")
+lab <- c(GARCH = "GARCH", Hist = "Historique", Norm = "Normale", RM = "RiskMetrics")
 best_raw <- loss_summary$Méthode[which.min(loss_summary$Moyenne_perte)]
 best_var <- unname(lab[best_raw]); if (is.na(best_var)) best_var <- best_raw
 message("\U0001F947 Méthode VaR la plus performante (perte minimale) : ", best_var)
