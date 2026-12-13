@@ -6,7 +6,7 @@ if (length(dev.list()) > 0) graphics.off()
 
 message("\n1\uFE0F\u20E3 CONFIGURATION DU PIPELINE")
 
-actif <- "STLA"
+actif <- "GOOG"
 start <- "2010-01-01"
 end <- "2026-12-13"
 alpha <- 0.05

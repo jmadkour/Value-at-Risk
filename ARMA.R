@@ -52,14 +52,22 @@ cat("\n\U0001F447 Voir l'autocorrelogramme partiel dans Plots.\n")
 
 pa <- pacf(log_returns, lag.max = 20, plot = FALSE)
 df_pacf <- data.frame(lag = as.numeric(pa$lag), acf = as.numeric(pa$acf))
+
+## La PACF n'est définie qu'à partir du retard 1 ; on ajoute phi_00 = 1 par
+## convention, pour une présentation identique à celle de l'ACF.
+if (!any(df_pacf$lag == 0)) {
+  df_pacf <- rbind(data.frame(lag = 0, acf = 1), df_pacf)
+}
 df_pacf <- df_pacf[order(df_pacf$lag), ]
 
 p_pacf <- ggplot(df_pacf, aes(x = lag, y = acf)) +
   geom_hline(yintercept = 0, color = "black") +
   geom_segment(aes(xend = lag, yend = 0), color = "darkblue", linewidth = 0.8) +
   geom_hline(yintercept = c(-ci, ci), linetype = "dashed", color = "blue") +
+  annotate("text", x = 0, y = 1, label = "1", vjust = -0.6, size = 3.5) +
   scale_x_continuous(breaks = df_pacf$lag) +
-  labs(title = "PACF des rendements", x = "Lag", y = "PACF") +
+  labs(title = "PACF des rendements", subtitle = "Retard 0 : valeur 1 par convention",
+       x = "Lag", y = "PACF") +
   theme_minimal()
 print(p_pacf)
 
